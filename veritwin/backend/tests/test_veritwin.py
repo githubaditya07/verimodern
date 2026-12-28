@@ -71,3 +71,88 @@ def test_reset_demo_bug_endpoint_idempotent() -> None:
             n for n in body["graph"]["nodes"] if n["id"] == "mod-BANK_OFFER_03"
         )
         assert bank_node["data"]["parity_status"] == "crimson"
+
+
+def test_phase1_honest_isolation_status() -> None:
+    from verimodern_bridge import get_runtime_isolation, seal_proof_manifest
+
+    iso = get_runtime_isolation()
+    assert iso["execution_mode"] in {"docker", "local_fallback"}
+    if iso["execution_mode"] == "local_fallback":
+        assert iso["isolation_status"] == "NOT ISOLATED"
+
+    m = seal_proof_manifest({"module_name": "test.c", "passed": 1, "failed": 0})
+    assert m["execution_mode"] == iso["execution_mode"]
+    assert m["isolation_status"] == iso["isolation_status"]
+
+
+def test_phase2_ubsan_signed_integer_overflow_traps_and_continues() -> None:
+    from verimodern_bridge import check_signed_overflow_ub
+
+    tax_c = (
+        "int tax(int monthly, int adj) {\n"
+        "    int taxable = monthly * 12 - 300000;\n"
+        "    if (taxable <= 0) return 0;\n"
+        "    return taxable / 10 + (adj / 3) * 100;\n"
+        "}\n"
+    )
+    res = check_signed_overflow_ub(
+        tax_c,
+        "tax",
+        "int",
+        [{"name": "monthly", "c_type": "int"}, {"name": "adj", "c_type": "int"}],
+        [[25000, -7], [200000000, 0], [50000, -7]],
+    )
+    assert res["compile_error"] is None
+    assert len(res["ub_examples"]) == 1
+    assert res["ub_examples"][0]["inputs"]["monthly"] == 200000000
+    assert res["ub_examples"][0]["verdict"] == "NO_RELIABLE_ANSWER"
+    assert len(res["safe_results"]) == 2
+
+
+def test_phase3_mutable_state_detection_and_fresh_process_isolation() -> None:
+    from verimodern_bridge import detect_mutable_state, run_fresh_process_oracle
+
+    stateful_c = (
+        "int stateful_add(int x) {\n"
+        "    static int acc = 0;\n"
+        "    acc += x;\n"
+        "    return acc;\n"
+        "}\n"
+    )
+    findings = detect_mutable_state(stateful_c)
+    assert "static:acc" in findings
+
+    py_stateless = "def stateful_add(x: int) -> int:\n    return x\n"
+    res = run_fresh_process_oracle(
+        stateful_c,
+        py_stateless,
+        "stateful_add",
+        "int",
+        [{"name": "x", "c_type": "int"}],
+        [[5], [7], [11]],
+    )
+    assert res["compile_error"] is None
+    assert res["passed"] == 3
+    assert res["failed"] == 0
+
+
+def test_phase5_proof_manifest_tamper_detection() -> None:
+    from verimodern_bridge import seal_proof_manifest, verify_proof_manifest
+
+    manifest = seal_proof_manifest({
+        "module_name": "payroll_tax.c",
+        "source_sha256": "abc123",
+        "translation_sha256": "def456",
+        "total_cases_run": 50,
+        "passed": 50,
+        "failed": 0,
+    })
+    ok, _ = verify_proof_manifest(manifest)
+    assert ok is True
+
+    tampered = dict(manifest)
+    tampered["passed"] = 51
+    bad_ok, reason = verify_proof_manifest(tampered)
+    assert bad_ok is False
+    assert "mismatch" in reason.lower() or "failed" in reason.lower()

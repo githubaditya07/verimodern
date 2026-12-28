@@ -151,17 +151,25 @@ export interface CSampleInfo {
 
 export interface UnifiedProofManifest {
   module_name: string;
+  source_sha256?: string;
+  translation_sha256?: string;
+  translation_source?: string;
   scrubbed_secrets: Array<{ placeholder?: string; type?: string; line?: number }>;
+  mutable_state_detected?: string[];
   total_cases_run: number;
   passed: number;
   failed: number;
   ub_flagged: number;
   quarantined: number;
-  gcov_percent: number;
+  gcov_percent: number | null;
   retries_used: number;
+  test_seed?: number;
+  execution_mode?: string;
+  isolation_status?: string;
   sha256_hash: string;
   ed25519_signature: string;
   signing_key_id: string;
+  signing_key_mode?: string;
   sealed_at_utc: string;
 }
 
@@ -169,6 +177,10 @@ export interface CAnalysisResult {
   module_name: string;
   verdict: 'MATCH' | 'MISMATCH' | 'NO_RELIABLE_ANSWER' | 'QUARANTINED_NOT_TESTED';
   engine?: string;
+  execution_mode?: string;
+  isolation_status?: string;
+  translation_source?: string;
+  mutable_state_detected?: string[];
   scrubbed_c: string;
   scrubbed_secrets: Array<{ placeholder?: string; type?: string; line?: number }>;
   flagged_stubs: Array<{ call?: string; line?: number; function?: string }>;
@@ -178,7 +190,8 @@ export interface CAnalysisResult {
   failed: number;
   total: number;
   ub_flagged: number;
-  gcov_percent: number;
+  ub_examples?: Array<Record<string, unknown>>;
+  gcov_percent: number | null;
   runtime_ms?: number;
   retries_used: number;
   repair_trace: Array<{

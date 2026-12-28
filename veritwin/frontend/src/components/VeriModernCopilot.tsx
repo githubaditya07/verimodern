@@ -176,7 +176,10 @@ export const VeriModernCopilot: React.FC<VeriModernCopilotProps> = ({
               <div className="flex items-center gap-2.5 min-w-0">
                 <span className="w-2 h-2 rounded-full bg-[var(--emerald)] shrink-0" />
                 <span className="text-[13.5px] font-semibold text-[var(--text-primary)] truncate">
-                  VeriModern Copilot — Modernization Briefing
+                  VeriModern Copilot — Modernization Briefing{' '}
+                  <span className="ml-1.5 font-mono text-[9.5px] uppercase px-1.5 py-0.5 rounded border border-[#FDE68A] bg-[#FFFBEB] text-[#B45309]">
+                    CANNED / NO LIVE LLM
+                  </span>
                 </span>
                 <span
                   className="font-mono text-[10px] px-2 py-0.5 rounded border whitespace-nowrap"

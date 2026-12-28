@@ -91,6 +91,9 @@ export const DevModeDrawer: React.FC<DevModeDrawerProps> = ({
   if (!open) return null;
 
   const activeManifest = cResult?.manifest ?? manifest;
+  const execMode = cResult?.execution_mode ?? activeManifest?.execution_mode ?? 'local_fallback';
+  const isoLabel = cResult?.isolation_status ?? activeManifest?.isolation_status ?? 'NOT ISOLATED';
+  const isIsolated = execMode === 'docker';
   const matchCount = cResult ? cResult.passed : shopTwinPassed;
   const mismatchCount = cResult ? cResult.failed : shopTwinMismatches;
   const ubCount = cResult ? cResult.ub_flagged : 0;
@@ -102,13 +105,19 @@ export const DevModeDrawer: React.FC<DevModeDrawerProps> = ({
       aria-label="VeriModern Dev Mode Drawer"
       className="shrink-0 h-[310px] border-t-2 border-[#111827] bg-[#FFFFFF] flex flex-col overflow-hidden"
     >
-      {/* Dark Command Strip */}
+      {/* Dark Command Strip — Phase 1: Honest isolation status */}
       <div className="h-10 shrink-0 bg-[#111827] text-[#F9FAFB] px-4 flex items-center justify-between gap-3 font-mono text-[11px]">
         <div className="flex items-center gap-3 min-w-0 truncate">
           <Terminal className="w-3.5 h-3.5 text-[#60A5FA] shrink-0" />
-          <span className="truncate text-[#D1D5DB]">
-            --network=none --read-only --cap-drop=ALL --tmpfs /work:rw,exec,size=64m
-          </span>
+          {isIsolated ? (
+            <span className="truncate text-[#6EE7B7]">
+              ISOLATED (Docker): --network=none --read-only --cap-drop=ALL --tmpfs /work:rw,exec,size=64m
+            </span>
+          ) : (
+            <span className="truncate px-2 py-0.5 rounded bg-[#78350F] text-[#FEF3C7] border border-[#F59E0B]">
+              {isoLabel} · local gcc/gcov fallback (Docker unavailable)
+            </span>
+          )}
           <span className="px-2 py-0.5 rounded bg-[#1F2937] text-[#93C5FD] shrink-0">
             retry {displayRetries}/3
           </span>
@@ -124,7 +133,7 @@ export const DevModeDrawer: React.FC<DevModeDrawerProps> = ({
                 : 'border-[#374151] bg-[#1F2937] text-[#D1D5DB] hover:bg-[#374151]'
             }`}
           >
-            {simulate429 ? '429 Active (Cache Fallback)' : 'Simulate Gemini 429'}
+            {simulate429 ? 'SIMULATED 429 (Cache Fallback)' : 'Simulate Gemini 429'}
           </button>
           <button
             type="button"
@@ -223,7 +232,14 @@ export const DevModeDrawer: React.FC<DevModeDrawerProps> = ({
 
               {cResult && (
                 <span className="font-mono text-[11px] text-[#52525B]">
-                  gcov: <strong className="text-[#047857]">{cResult.gcov_percent.toFixed(1)}%</strong> · retries: {cResult.retries_used}/3 · engine: {cResult.engine ?? 'sandbox'}
+                  n={cResult.total} · line/branch cov:{' '}
+                  <strong className="text-[#047857]">
+                    {cResult.gcov_percent !== null && cResult.gcov_percent !== undefined
+                      ? `${cResult.gcov_percent.toFixed(1)}%`
+                      : 'NOT MEASURED'}
+                  </strong>{' '}
+                  · retries: {cResult.retries_used}/3 · translation:{' '}
+                  <strong>{cResult.translation_source === 'cached_reference' ? 'CACHED (NOT LIVE AI)' : cResult.translation_source}</strong>
                 </span>
               )}
             </div>

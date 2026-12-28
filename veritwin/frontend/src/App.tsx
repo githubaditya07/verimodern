@@ -52,9 +52,9 @@ function getInitialTheme(): ThemeMode {
 export function App() {
   const [showLanding, setShowLanding] = useState(true);
   const [theme, setTheme] = useState<ThemeMode>(getInitialTheme);
-  const [activeTab, setActiveTab] = useState<TabId>('storefront');
+  const [activeTab, setActiveTab] = useState<TabId>('graph');
   const [liveGemini, setLiveGemini] = useState(false);
-  const [devMode, setDevMode] = useState(false);
+  const [devMode, setDevMode] = useState(true);
   const [simulate429, setSimulate429] = useState(false);
   const [auditOpen, setAuditOpen] = useState(false);
   const [copilotOpen, setCopilotOpen] = useState(false);
