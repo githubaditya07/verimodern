@@ -213,11 +213,16 @@ export async function fetchCSamples(): Promise<{ samples: CSampleInfo[] }> {
 
 export async function analyzeCModule(
   moduleName: string,
-  testCount: 50 | 500 | 2000 = 50
+  testCount: 50 | 500 | 2000 = 50,
+  cCode?: string
 ): Promise<CAnalysisResult> {
   return requestJson('/api/verimodern/analyze', {
     method: 'POST',
-    body: JSON.stringify({ module_name: moduleName, test_count: testCount }),
+    body: JSON.stringify({
+      module_name: moduleName,
+      test_count: testCount,
+      ...(cCode !== undefined ? { c_code: cCode } : {}),
+    }),
   });
 }
 
@@ -243,4 +248,34 @@ export async function fetchBenchmarks(): Promise<{
 
 export async function fetchProofManifest(): Promise<UnifiedProofManifest> {
   return requestJson('/api/verimodern/manifest');
+}
+
+export interface CManifestCheckoutResponse {
+  module_name: string;
+  sample_label: string;
+  injected_bug_note: string;
+  payable_paise: number;
+  payable_rupees: number;
+  manifest_sha256: string;
+  signing_key_mode: string;
+  execution_mode: string;
+  isolation_status: string;
+  verdict: string;
+  passed: number;
+  total: number;
+  gcov_percent: number | null;
+  retries_used: number;
+}
+
+export async function runCheckoutFromCManifest(body: {
+  subtotal_paise: number;
+  bbd20: boolean;
+  hdfc10: boolean;
+  supercoins_paise: number;
+  test_count?: number;
+}): Promise<CManifestCheckoutResponse> {
+  return requestJson('/api/checkout/run-from-c-manifest', {
+    method: 'POST',
+    body: JSON.stringify(body),
+  });
 }

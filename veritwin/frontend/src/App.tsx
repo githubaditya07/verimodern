@@ -2,10 +2,12 @@ import { useCallback, useEffect, useState } from 'react';
 import { FileCheck2, RotateCcw, Sun, Moon, Loader2, Terminal, Download } from 'lucide-react';
 import {
   AUDIT_BUNDLE_URL,
+  analyzeCModule,
   approveDelta,
   approveRules,
   dualRunCheckout,
   extractRules,
+  fetchCSamples,
   fetchGraph,
   fetchMetrics,
   repairNodeWithGemini,
@@ -14,6 +16,8 @@ import {
   runLoadTest,
   translateMappings,
   updatePlugins,
+  type CAnalysisResult,
+  type CSampleInfo,
 } from './api';
 import type {
   BusinessRule,
@@ -35,6 +39,7 @@ import { LandingPage } from './components/LandingPage';
 import { JudgeBenchmarkStrip } from './components/JudgeBenchmarkStrip';
 import { VeriModernCopilot } from './components/VeriModernCopilot';
 import { DevModeDrawer } from './components/DevModeDrawer';
+import { UserModeView } from './components/UserModeView';
 
 type TabId = 'storefront' | 'ruleguard' | 'graph' | 'metrics';
 type ThemeMode = 'light' | 'dark';
@@ -54,7 +59,12 @@ export function App() {
   const [theme, setTheme] = useState<ThemeMode>(getInitialTheme);
   const [activeTab, setActiveTab] = useState<TabId>('graph');
   const [liveGemini, setLiveGemini] = useState(false);
-  const [devMode, setDevMode] = useState(true);
+  const [devMode, setDevMode] = useState(false);
+  const [cSamples, setCSamples] = useState<CSampleInfo[]>([]);
+  const [selectedCSample, setSelectedCSample] = useState('payroll_tax.c');
+  const [cTestDepth, setCTestDepth] = useState<50 | 500 | 2000>(500);
+  const [cResult, setCResult] = useState<CAnalysisResult | null>(null);
+  const [isRunningC, setIsRunningC] = useState(false);
   const [simulate429, setSimulate429] = useState(false);
   const [auditOpen, setAuditOpen] = useState(false);
   const [copilotOpen, setCopilotOpen] = useState(false);
@@ -120,7 +130,34 @@ export function App() {
 
   useEffect(() => {
     void refreshAll();
+    void fetchCSamples().then((r) => setCSamples(r.samples)).catch(() => {});
   }, [refreshAll]);
+
+  const handleRunCSample = async () => {
+    setIsRunningC(true);
+    try {
+      const res = await analyzeCModule(selectedCSample, cTestDepth);
+      setCResult(res);
+      setErrorToast(null);
+    } catch (err) {
+      setErrorToast(err instanceof Error ? err.message : 'C verification failed');
+    } finally {
+      setIsRunningC(false);
+    }
+  };
+
+  const handleUploadCFile = async (filename: string, cCode: string) => {
+    setIsRunningC(true);
+    try {
+      const res = await analyzeCModule(filename, cTestDepth, cCode);
+      setCResult(res);
+      setErrorToast(null);
+    } catch (err) {
+      setErrorToast(err instanceof Error ? err.message : 'C upload verification failed');
+    } finally {
+      setIsRunningC(false);
+    }
+  };
 
   const handleRunCheckout = async (payload: CheckoutPayload) => {
     setIsExecuting(true);
@@ -350,7 +387,7 @@ export function App() {
             }`}
           >
             <Terminal className="w-3 h-3" />
-            <span>{devMode ? 'Dev Mode' : 'User Mode'}</span>
+            <span>{devMode ? 'Engineer Mode' : 'User Mode'}</span>
           </button>
 
           <button
@@ -382,21 +419,23 @@ export function App() {
         </div>
       </header>
 
-      {/* Top-Level 5-Metric Live Judge Benchmark Strip */}
-      <JudgeBenchmarkStrip
-        metrics={metrics}
-        graph={graph}
-        loadTest={loadTest}
-        isLoadTesting={isLoadTesting}
-        onRunLoadTest={() => {
-          setActiveTab('metrics');
-          void handleRunLoadTest();
-        }}
-        onInspectMismatch={() => {
-          setSelectedRuleId('BANK_OFFER_03');
-          setActiveTab('graph');
-        }}
-      />
+      {/* Top-Level 5-Metric Live Judge Benchmark Strip (Engineer Mode only) */}
+      {devMode && (
+        <JudgeBenchmarkStrip
+          metrics={metrics}
+          graph={graph}
+          loadTest={loadTest}
+          isLoadTesting={isLoadTesting}
+          onRunLoadTest={() => {
+            setActiveTab('metrics');
+            void handleRunLoadTest();
+          }}
+          onInspectMismatch={() => {
+            setSelectedRuleId('BANK_OFFER_03');
+            setActiveTab('graph');
+          }}
+        />
+      )}
 
       {errorToast && (
         <div className="bg-[var(--crimson-soft)] border-b border-[var(--crimson-border)] px-5 py-2 text-[12px] font-mono text-[var(--crimson)] flex items-center justify-between">
@@ -407,46 +446,62 @@ export function App() {
         </div>
       )}
 
-      {/* Active Workspace Tab */}
+      {/* Active Mode: User Mode (default) vs Engineer Mode (mode switch NEVER reruns) */}
       <main className="flex-1 min-h-0 flex flex-col overflow-hidden">
-        {activeTab === 'storefront' && (
-          <ShopTwinStorefront
-            plugins={plugins}
-            lastCheckout={lastCheckout}
-            isExecuting={isExecuting}
-            onRunCheckout={handleRunCheckout}
-            onInspectRuleInGraph={handleInspectRule}
+        {!devMode ? (
+          <UserModeView
+            samples={cSamples}
+            selectedSample={selectedCSample}
+            onSelectSample={setSelectedCSample}
+            testDepth={cTestDepth}
+            onChangeTestDepth={setCTestDepth}
+            result={cResult}
+            isRunning={isRunningC}
+            onRunSample={() => void handleRunCSample()}
+            onUploadFile={(name, code) => void handleUploadCFile(name, code)}
           />
-        )}
-        {activeTab === 'ruleguard' && (
-          <RuleGuardReview
-            rules={rules}
-            onChangeStatus={handleRuleStatusChange}
-            onLockAndTranslate={handleLockAndTranslate}
-            isTranslating={isTranslating}
-          />
-        )}
-        {activeTab === 'graph' && (
-          <DiffGraphView
-            graph={graph}
-            selectedRuleId={selectedRuleId}
-            onSelectRuleId={setSelectedRuleId}
-            onRepairRule={handleRepairRule}
-            isRepairing={isRepairing}
-            repairSteps={repairSteps}
-          />
-        )}
-        {activeTab === 'metrics' && (
-          <MetricsDashboard
-            metrics={metrics}
-            loadTest={loadTest}
-            isLoadTesting={isLoadTesting}
-            onRunLoadTest={handleRunLoadTest}
-            plugins={plugins}
-            onTogglePlugin={handleTogglePlugin}
-            deltas={deltas}
-            onApproveDelta={handleApproveDelta}
-          />
+        ) : (
+          <>
+            {activeTab === 'storefront' && (
+              <ShopTwinStorefront
+                plugins={plugins}
+                lastCheckout={lastCheckout}
+                isExecuting={isExecuting}
+                onRunCheckout={handleRunCheckout}
+                onInspectRuleInGraph={handleInspectRule}
+              />
+            )}
+            {activeTab === 'ruleguard' && (
+              <RuleGuardReview
+                rules={rules}
+                onChangeStatus={handleRuleStatusChange}
+                onLockAndTranslate={handleLockAndTranslate}
+                isTranslating={isTranslating}
+              />
+            )}
+            {activeTab === 'graph' && (
+              <DiffGraphView
+                graph={graph}
+                selectedRuleId={selectedRuleId}
+                onSelectRuleId={setSelectedRuleId}
+                onRepairRule={handleRepairRule}
+                isRepairing={isRepairing}
+                repairSteps={repairSteps}
+              />
+            )}
+            {activeTab === 'metrics' && (
+              <MetricsDashboard
+                metrics={metrics}
+                loadTest={loadTest}
+                isLoadTesting={isLoadTesting}
+                onRunLoadTest={handleRunLoadTest}
+                plugins={plugins}
+                onTogglePlugin={handleTogglePlugin}
+                deltas={deltas}
+                onApproveDelta={handleApproveDelta}
+              />
+            )}
+          </>
         )}
       </main>
 

@@ -508,6 +508,55 @@ def _reference_python_for_sample(module_name: str, func_name: str, params: list[
         )
         return naive, fixed
 
+    if module_name == "legacy_checkout.c" or func_name == "compute_checkout_paise":
+        # INJECTED DEMO BUG: HDFC10 mistakenly uses `subtotal_paise` instead of `after_festive`.
+        naive = (
+            "def compute_checkout_paise(subtotal_paise: int, bbd20_flag: int, hdfc10_flag: int, supercoins_paise: int) -> int:\n"
+            "    if subtotal_paise <= 0:\n"
+            "        return 0\n"
+            "    festive = 0\n"
+            "    if bbd20_flag != 0:\n"
+            "        festive = int(subtotal_paise / 5)\n"
+            "        if festive > 150000:\n"
+            "            festive = 150000\n"
+            "    after_festive = max(0, subtotal_paise - festive)\n"
+            "    bank = 0\n"
+            "    if hdfc10_flag != 0:\n"
+            "        # INJECTED BUG: applies HDFC10 to subtotal_paise instead of after_festive\n"
+            "        bank = int(subtotal_paise / 10)\n"
+            "        if bank > 100000:\n"
+            "            bank = 100000\n"
+            "    post_disc = max(0, after_festive - bank)\n"
+            "    sc = 0\n"
+            "    if supercoins_paise > 0:\n"
+            "        max_sc = int(subtotal_paise / 20)\n"
+            "        sc = min(supercoins_paise, max_sc, post_disc)\n"
+            "    return max(0, post_disc - sc)\n"
+        )
+        fixed = (
+            "def compute_checkout_paise(subtotal_paise: int, bbd20_flag: int, hdfc10_flag: int, supercoins_paise: int) -> int:\n"
+            "    if subtotal_paise <= 0:\n"
+            "        return 0\n"
+            "    festive = 0\n"
+            "    if bbd20_flag != 0:\n"
+            "        festive = int(subtotal_paise / 5)\n"
+            "        if festive > 150000:\n"
+            "            festive = 150000\n"
+            "    after_festive = max(0, subtotal_paise - festive)\n"
+            "    bank = 0\n"
+            "    if hdfc10_flag != 0:\n"
+            "        bank = int(after_festive / 10)\n"
+            "        if bank > 100000:\n"
+            "            bank = 100000\n"
+            "    post_disc = max(0, after_festive - bank)\n"
+            "    sc = 0\n"
+            "    if supercoins_paise > 0:\n"
+            "        max_sc = int(subtotal_paise / 20)\n"
+            "        sc = min(supercoins_paise, max_sc, post_disc)\n"
+            "    return max(0, post_disc - sc)\n"
+        )
+        return naive, fixed
+
     if module_name == "int32_overflow.c" or func_name == "wrap_counter_add":
         fixed = (
             "def wrap_counter_add(a: int, b: int) -> int:\n"

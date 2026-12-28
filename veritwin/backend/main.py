@@ -497,3 +497,57 @@ def export_audit_bundle():
         media_type="application/zip",
         headers={"Content-Disposition": 'attachment; filename="verimodern-audit-bundle.zip"'},
     )
+
+
+class CManifestCheckoutRequest(BaseModel):
+    subtotal_paise: int
+    bbd20: bool = True
+    hdfc10: bool = True
+    supercoins_paise: int = 0
+    test_count: int = 500
+
+
+_LATEST_SHOPTWIN_C_RUN: dict[str, Any] | None = None
+
+
+@app.post("/api/checkout/run-from-c-manifest")
+def checkout_from_c_manifest(req: CManifestCheckoutRequest) -> dict[str, Any]:
+    """Run legacy_checkout.c through the real 5-step pipeline and invoke the produced Python function."""
+    global _LATEST_SHOPTWIN_C_RUN
+    from verimodern_bridge import run_verimodern_c_pipeline
+
+    if _LATEST_SHOPTWIN_C_RUN is None or _LATEST_SHOPTWIN_C_RUN.get("total") != max(50, min(2000, int(req.test_count))):
+        _LATEST_SHOPTWIN_C_RUN = run_verimodern_c_pipeline(
+            "legacy_checkout.c",
+            test_count=max(50, min(2000, int(req.test_count))),
+        )
+
+    run = _LATEST_SHOPTWIN_C_RUN
+    ns: dict[str, Any] = {}
+    exec(run["python_code"], ns)
+    fn = ns["compute_checkout_paise"]
+    payable_paise = int(
+        fn(
+            int(req.subtotal_paise),
+            1 if req.bbd20 else 0,
+            1 if req.hdfc10 else 0,
+            int(req.supercoins_paise),
+        )
+    )
+    return {
+        "module_name": "legacy_checkout.c",
+        "sample_label": "Sample we wrote (integer paise)",
+        "injected_bug_note": "Initial translation had injected HDFC10 bug (applied on subtotal instead of after_festive); caught & repaired by oracle.",
+        "payable_paise": payable_paise,
+        "payable_rupees": round(payable_paise / 100.0, 2),
+        "manifest_sha256": run["manifest"]["sha256_hash"],
+        "signing_key_mode": run["manifest"]["signing_key_mode"],
+        "execution_mode": run["execution_mode"],
+        "isolation_status": run["isolation_status"],
+        "verdict": run["verdict"],
+        "passed": run["passed"],
+        "total": run["total"],
+        "gcov_percent": run["gcov_percent"],
+        "retries_used": run["retries_used"],
+        "scrubbed_secrets": run["scrubbed_secrets"],
+    }

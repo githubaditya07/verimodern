@@ -156,3 +156,31 @@ def test_phase5_proof_manifest_tamper_detection() -> None:
     bad_ok, reason = verify_proof_manifest(tampered)
     assert bad_ok is False
     assert "mismatch" in reason.lower() or "failed" in reason.lower()
+
+
+def test_phase6a_legacy_checkout_c_real_pipeline_and_manifest_call() -> None:
+    from fastapi.testclient import TestClient
+    from main import app
+
+    client = TestClient(app)
+    resp = client.post(
+        "/api/checkout/run-from-c-manifest",
+        json={
+            "subtotal_paise": 989700,
+            "bbd20": True,
+            "hdfc10": True,
+            "supercoins_paise": 50000,
+            "test_count": 500,
+        },
+    )
+    assert resp.status_code == 200
+    body = resp.json()
+    assert body["module_name"] == "legacy_checkout.c"
+    assert body["verdict"] == "MATCH"
+    assert body["passed"] == 500
+    assert body["total"] == 500
+    assert body["retries_used"] == 1
+    assert len(body["scrubbed_secrets"]) >= 1
+    assert len(body["manifest_sha256"]) == 64
+    # 989700 - 150000 (BBD20 cap) = 839700; - 83970 (HDFC10 10%) = 755730; - 49485 (5% SuperCoins cap) = 706245
+    assert body["payable_paise"] == 706245

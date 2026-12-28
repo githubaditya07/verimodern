@@ -9,6 +9,7 @@ import {
   Activity,
   Terminal,
 } from 'lucide-react';
+import { runCheckoutFromCManifest, type CManifestCheckoutResponse } from '../api';
 import type { CartItemInput, CheckoutPayload, ParityDiffResult, PluginConfig } from '../types';
 
 interface ShopTwinStorefrontProps {
@@ -68,6 +69,7 @@ export const ShopTwinStorefront: React.FC<ShopTwinStorefrontProps> = ({
   const [useSupercoins, setUseSupercoins] = useState(true);
   const [pincode, setPincode] = useState('560001');
   const [paymentMethod, setPaymentMethod] = useState<'UPI' | 'COD'>('UPI');
+  const [cManifestRun, setCManifestRun] = useState<CManifestCheckoutResponse | null>(null);
 
   const updateQty = (sku: string, delta: number) => {
     setItems((prev) =>
@@ -82,6 +84,20 @@ export const ShopTwinStorefront: React.FC<ShopTwinStorefrontProps> = ({
   };
 
   const handleCheckout = () => {
+    const activeItems = items.filter((i) => i.qty > 0);
+    const subtotalPaise = Math.round(
+      activeItems.reduce((sum, it) => sum + it.unit_price * it.qty, 0) * 100
+    );
+    void runCheckoutFromCManifest({
+      subtotal_paise: subtotalPaise,
+      bbd20: selectedCoupons.includes('BBD20'),
+      hdfc10: selectedCoupons.includes('HDFC10'),
+      supercoins_paise: useSupercoins ? 50000 : 0,
+      test_count: 500,
+    })
+      .then(setCManifestRun)
+      .catch(() => {});
+
     onRunCheckout({
       items: items.filter((i) => i.qty > 0),
       coupons: selectedCoupons,
@@ -357,6 +373,25 @@ export const ShopTwinStorefront: React.FC<ShopTwinStorefrontProps> = ({
             </div>
           )}
         </div>
+
+        {/* Manifest-backed C -> Python Checkout Verification Card */}
+        {cManifestRun && (
+          <div className="rounded-md border border-[#A7F3D0] bg-[#ECFDF5] p-3.5 text-[11.5px] space-y-1">
+            <div className="font-mono font-semibold text-[#047857] flex items-center justify-between gap-2">
+              <span>{cManifestRun.module_name} — {cManifestRun.sample_label}</span>
+              <span>₹{cManifestRun.payable_rupees.toFixed(2)}</span>
+            </div>
+            <div className="font-mono text-[10.5px] text-[#065F46]">
+              Verdict: {cManifestRun.verdict} ({cManifestRun.passed}/{cManifestRun.total}) · gcov: {cManifestRun.gcov_percent !== null ? `${cManifestRun.gcov_percent.toFixed(1)}%` : 'NOT MEASURED'} · retries: {cManifestRun.retries_used}/3
+            </div>
+            <div className="font-mono text-[10px] text-[#047857] truncate" title={cManifestRun.manifest_sha256}>
+              Manifest SHA-256: {cManifestRun.manifest_sha256}
+            </div>
+            <div className="text-[10.5px] text-[#065F46]">
+              {cManifestRun.injected_bug_note}
+            </div>
+          </div>
+        )}
 
         {/* Active Day-2 Plugin Strip */}
         <div className="rounded-md border border-[#E4E4E0] bg-[#FFFFFF] p-4 space-y-2.5">
