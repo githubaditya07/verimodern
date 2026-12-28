@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
-import { FileCheck2, RotateCcw, Sun, Moon, Loader2 } from 'lucide-react';
+import { FileCheck2, RotateCcw, Sun, Moon, Loader2, Terminal, Download } from 'lucide-react';
 import {
+  AUDIT_BUNDLE_URL,
   approveDelta,
   approveRules,
   dualRunCheckout,
@@ -33,6 +34,7 @@ import { AuditExportModal } from './components/AuditExportModal';
 import { LandingPage } from './components/LandingPage';
 import { JudgeBenchmarkStrip } from './components/JudgeBenchmarkStrip';
 import { VeriModernCopilot } from './components/VeriModernCopilot';
+import { DevModeDrawer } from './components/DevModeDrawer';
 
 type TabId = 'storefront' | 'ruleguard' | 'graph' | 'metrics';
 type ThemeMode = 'light' | 'dark';
@@ -52,6 +54,8 @@ export function App() {
   const [theme, setTheme] = useState<ThemeMode>(getInitialTheme);
   const [activeTab, setActiveTab] = useState<TabId>('storefront');
   const [liveGemini, setLiveGemini] = useState(false);
+  const [devMode, setDevMode] = useState(false);
+  const [simulate429, setSimulate429] = useState(false);
   const [auditOpen, setAuditOpen] = useState(false);
   const [copilotOpen, setCopilotOpen] = useState(false);
   const [errorToast, setErrorToast] = useState<string | null>(null);
@@ -338,11 +342,34 @@ export function App() {
 
           <button
             type="button"
+            onClick={() => setDevMode((v) => !v)}
+            className={`h-8 px-2.5 rounded-md border font-mono text-[10.5px] inline-flex items-center gap-1.5 whitespace-nowrap transition-colors ${
+              devMode
+                ? 'bg-[#111827] text-[#FFFFFF] border-[#111827]'
+                : 'bg-[var(--bg-surface)] text-[var(--text-primary)] border-[var(--border)] hover:bg-[var(--bg-elevated)]'
+            }`}
+          >
+            <Terminal className="w-3 h-3" />
+            <span>{devMode ? 'Dev Mode' : 'User Mode'}</span>
+          </button>
+
+          <button
+            type="button"
             onClick={() => setLiveGemini((v) => !v)}
             className="h-8 px-2.5 rounded-md border border-[var(--border)] bg-[var(--bg-elevated)] font-mono text-[10.5px] text-[var(--text-primary)] whitespace-nowrap"
           >
-            {liveGemini ? 'LIVE GEMINI' : 'CACHE'}
+            {simulate429 ? 'AI: 429 FALLBACK' : liveGemini ? 'AI: ON' : 'AI: OFF (CACHE)'}
           </button>
+
+          <a
+            href={AUDIT_BUNDLE_URL}
+            download="verimodern-audit-bundle.zip"
+            title="Download SHA-256 + Ed25519 Audit Bundle (.zip)"
+            className="h-8 px-2.5 rounded-md border border-[var(--border)] bg-[var(--bg-surface)] hover:bg-[var(--bg-elevated)] text-[var(--text-primary)] text-[11px] font-medium inline-flex items-center gap-1 whitespace-nowrap"
+          >
+            <Download className="w-3.5 h-3.5 text-[#2563EB]" />
+            <span>.zip</span>
+          </a>
 
           <button
             type="button"
@@ -422,6 +449,17 @@ export function App() {
           />
         )}
       </main>
+
+      <DevModeDrawer
+        open={devMode}
+        onClose={() => setDevMode(false)}
+        retriesUsed={repairSteps.length > 0 ? 1 : 0}
+        simulate429={simulate429}
+        onToggleSimulate429={() => setSimulate429((v) => !v)}
+        shopTwinPassed={metrics ? metrics.total_tests - metrics.mismatches : 0}
+        shopTwinMismatches={metrics?.mismatches ?? 0}
+        shopTwinDeltas={metrics?.intentional_deltas ?? 0}
+      />
 
       <AuditExportModal
         open={auditOpen}

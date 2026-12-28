@@ -140,3 +140,94 @@ export async function resetDemoBug(): Promise<{
     method: 'POST',
   });
 }
+
+export interface CSampleInfo {
+  name: string;
+  loc: number;
+  has_io: boolean;
+  has_secret: boolean;
+  c_code: string;
+}
+
+export interface UnifiedProofManifest {
+  module_name: string;
+  scrubbed_secrets: Array<{ placeholder?: string; type?: string; line?: number }>;
+  total_cases_run: number;
+  passed: number;
+  failed: number;
+  ub_flagged: number;
+  quarantined: number;
+  gcov_percent: number;
+  retries_used: number;
+  sha256_hash: string;
+  ed25519_signature: string;
+  signing_key_id: string;
+  sealed_at_utc: string;
+}
+
+export interface CAnalysisResult {
+  module_name: string;
+  verdict: 'MATCH' | 'MISMATCH' | 'NO_RELIABLE_ANSWER' | 'QUARANTINED_NOT_TESTED';
+  engine?: string;
+  scrubbed_c: string;
+  scrubbed_secrets: Array<{ placeholder?: string; type?: string; line?: number }>;
+  flagged_stubs: Array<{ call?: string; line?: number; function?: string }>;
+  c_code: string;
+  python_code: string;
+  passed: number;
+  failed: number;
+  total: number;
+  ub_flagged: number;
+  gcov_percent: number;
+  runtime_ms?: number;
+  retries_used: number;
+  repair_trace: Array<{
+    retry: number;
+    passed_before: number;
+    total: number;
+    counterexample: Record<string, unknown> | null;
+  }>;
+  failures: Array<Record<string, unknown>>;
+  compile_error?: string | null;
+  manifest: UnifiedProofManifest;
+}
+
+export const AUDIT_BUNDLE_URL = `${API_BASE}/api/audit/bundle`;
+
+export async function fetchCSamples(): Promise<{ samples: CSampleInfo[] }> {
+  return requestJson('/api/verimodern/samples');
+}
+
+export async function analyzeCModule(
+  moduleName: string,
+  testCount: 50 | 500 | 2000 = 50
+): Promise<CAnalysisResult> {
+  return requestJson('/api/verimodern/analyze', {
+    method: 'POST',
+    body: JSON.stringify({ module_name: moduleName, test_count: testCount }),
+  });
+}
+
+export async function fetchBenchmarks(): Promise<{
+  mutation: {
+    total_mutants: number;
+    verimodern_killed: number;
+    verimodern_kill_rate_pct: number;
+    compile_only_killed: number;
+    compile_only_kill_rate_pct: number;
+    mutants: Array<{
+      id: string;
+      module: string;
+      category: string;
+      description: string;
+      compile_only_caught: boolean;
+      verimodern_killed: boolean;
+    }>;
+  };
+}> {
+  return requestJson('/api/verimodern/benchmarks');
+}
+
+export async function fetchProofManifest(): Promise<UnifiedProofManifest> {
+  return requestJson('/api/verimodern/manifest');
+}

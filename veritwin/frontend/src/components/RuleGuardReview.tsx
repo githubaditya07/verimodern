@@ -42,6 +42,36 @@ export const RuleGuardReview: React.FC<RuleGuardReviewProps> = ({
           </button>
         </div>
 
+        {/* Local AST Secret Scrubber & I/O Quarantine Banner */}
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+          <div className="rounded-md border border-[#FDE68A] bg-[#FFFBEB] px-4 py-3 text-[12px] flex items-start justify-between gap-3">
+            <div>
+              <div className="font-mono text-[10.5px] font-semibold uppercase tracking-wider text-[#B45309]">
+                Local tree-sitter Secret Scrubber
+              </div>
+              <p className="text-[#52525B] mt-0.5">
+                Redacts hardcoded secrets (<code>DUMMY_API_KEY</code> → <code>__REDACTED_SECRET_1__</code>) locally before any Gemini API call.
+              </p>
+            </div>
+            <span className="font-mono text-[10px] px-2 py-0.5 rounded border border-[#FDE68A] bg-[#FFFFFF] text-[#B45309] shrink-0">
+              ZERO LEAK
+            </span>
+          </div>
+          <div className="rounded-md border border-[#CBD5E1] bg-[#F8FAFC] px-4 py-3 text-[12px] flex items-start justify-between gap-3">
+            <div>
+              <div className="font-mono text-[10.5px] font-semibold uppercase tracking-wider text-[#475569]">
+                I/O Quarantine Gate (legacy_io_audit.c)
+              </div>
+              <p className="text-[#52525B] mt-0.5">
+                Side-effecting calls (<code>fopen</code>, <code>socket</code>, <code>system</code>) are marked <strong>QUARANTINED – NOT TESTED</strong> instead of faking a pass.
+              </p>
+            </div>
+            <span className="font-mono text-[10px] px-2 py-0.5 rounded border border-[#CBD5E1] bg-[#FFFFFF] text-[#475569] shrink-0">
+              STUB ONLY
+            </span>
+          </div>
+        </div>
+
         {/* Editorial Spreadsheet Table */}
         <div className="bg-[#FFFFFF] border border-[#E4E4E0] rounded-md overflow-hidden">
           <table className="w-full text-left border-collapse">

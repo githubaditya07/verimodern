@@ -260,17 +260,42 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onEnterWorkbench }) =>
 
       {/* Center Hero Stack */}
       <main className="relative z-10 flex-1 flex items-center justify-center px-6">
-        <div className="max-w-xl text-center">
+        <div className="max-w-2xl text-center">
           <div className="font-mono text-[11px] uppercase tracking-[0.2em] text-[#52525B]">
-            VERIFIED AI LEGACY MODERNIZATION
+            VERIMODERN × VERITWIN · VERIFIED LEGACY MODERNIZATION
           </div>
-          <h1 className="mt-3 text-[56px] sm:text-[64px] font-bold tracking-tight leading-none text-[#111111]">
-            VeriModern.
+          <h1 className="mt-3 text-[40px] sm:text-[52px] font-bold tracking-tight leading-[1.06] text-[#111111]">
+            AI modernizes legacy systems. The differential oracle proves it.
           </h1>
-          <p className="mt-4 text-[16px] text-[#52525B]">
-            End-to-End Legacy Modernization &amp; Live Dual-Execution Proof.
+          <p className="mt-4 text-[15px] text-[#52525B]">
+            AST secret scrubbing, hardened Docker oracle, 3-retry Gemini repair, and Ed25519 proof seal.
           </p>
-          <div className="mt-8">
+
+          {/* Naive AI vs VeriModern Oracle Benchmark Strip */}
+          <div className="mt-6 grid grid-cols-2 gap-3 max-w-lg mx-auto text-left">
+            <div className="rounded-md border border-[#E4E4E0] bg-white/90 px-4 py-2.5">
+              <div className="font-mono text-[10px] uppercase tracking-wider text-[#52525B]">
+                16-Function Corpus Parity
+              </div>
+              <div className="mt-1 flex items-baseline gap-2 font-mono tabular-nums">
+                <span className="text-[12px] text-[#B91C1C] line-through">62.5%</span>
+                <span className="text-[16px] font-semibold text-[#047857]">100.0%</span>
+                <span className="text-[10px] text-[#52525B]">(16/16)</span>
+              </div>
+            </div>
+            <div className="rounded-md border border-[#E4E4E0] bg-white/90 px-4 py-2.5">
+              <div className="font-mono text-[10px] uppercase tracking-wider text-[#52525B]">
+                20-Mutant Kill Rate
+              </div>
+              <div className="mt-1 flex items-baseline gap-2 font-mono tabular-nums">
+                <span className="text-[12px] text-[#B91C1C] line-through">0.0%</span>
+                <span className="text-[16px] font-semibold text-[#047857]">90.0%</span>
+                <span className="text-[10px] text-[#52525B]">(18/20)</span>
+              </div>
+            </div>
+          </div>
+
+          <div className="mt-7">
             <button
               type="button"
               onClick={onEnterWorkbench}
